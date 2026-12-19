@@ -24,44 +24,6 @@
 | ORM                      | Entity Framework Core + Npgsql      |
 | Инфраструктура           | Docker                              |  
 
-## Быстрый старт
-
-### 1. Поднять инфраструктуру
-```bash
-cd AdaptiveTestEngine
-docker-compose up -d
-```
-
-### 2. Запустить C# API
-```bash
-cd src/AdaptiveTestEngine.Api
-dotnet restore
-dotnet run
-```
-
-### 3. Запустить C++ Engine
-```bash
-cd src/AdaptiveTestEngine.Engine
-mkdir build && cd build
-cmake ..
-cmake --build . --config Release
-./Release/test_engine
-```
-
-### 4. Запустить Web-клиент
-```bash
-cd src/AdaptiveTestEngine.Web
-npm install
-npm run dev
-```
-
-### 5. Запустить Mobile-клиент
-```bash
-cd src/AdaptiveTestEngine.Mobile
-flutter pub get
-flutter run -d windows
-```
-
 ## Основные API Endpoints (планируемые)
 
 | Метод  | Путь                        | Описание                       |
