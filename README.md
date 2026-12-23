@@ -14,26 +14,118 @@
 
 ## Технологический стек
 
-| Компонент                | Технология                          | 
-|--------------------------|-------------------------------------|
-| Основной API             | C# + ASP.NET Core               | 
-| Алгоритмическое ядро     | C++ (CMake, cpp-httplib, nlohmann/json) | 
-| Web-клиент               | React + TypeScript + Vite           | 
-| Mobile-клиент            | Flutter (Dart)                      | 
-| База данных              | PostgreSQL                        | 
-| ORM                      | Entity Framework Core + Npgsql      |
-| Инфраструктура           | Docker                              |  
+| Компонент            | Технология                              |
+|----------------------|-----------------------------------------|
+| Основной API         | C# + ASP.NET Core                       |
+| Алгоритмическое ядро | C++ (CMake, cpp-httplib, nlohmann/json) |
+| Web-клиент           | React + TypeScript + Vite               |
+| Mobile-клиент        | Flutter (Dart)                          |
+| База данных          | PostgreSQL                              |
+| ORM                  | Entity Framework Core + Npgsql          |
+| Инфраструктура       | Docker                                  |
 
-## Основные API Endpoints (планируемые)
+## Быстрый старт
 
-| Метод  | Путь                        | Описание                       |
-|--------|-----------------------------|--------------------------------|
-| POST   | /api/auth/register          | Регистрация пользователя       |
-| POST   | /api/auth/login             | Получение JWT-токена           |
-| POST   | /api/questions              | Добавить вопрос в банк         |
-| GET    | /api/questions              | Список вопросов с фильтрацией  |
-| PUT    | /api/questions/{id}         | Обновить вопрос                |
-| POST   | /api/tests/start            | Начать сессию тестирования     |
-| POST   | /api/tests/{id}/answer      | Отправить ответ                |
-| GET    | /api/tests/{id}/next        | Получить следующий вопрос      |
-| GET    | /api/tests/{id}/result      | Итоговый результат теста       |
+### Вариант 1: Docker Compose (рекомендуется)
+
+```bash
+cd AdaptiveTestEngine
+copy .env.example .env
+docker-compose up -d --build
+```
+Открой http://localhost:3000
+
+### Вариант 2: Локальная разработка
+
+#### 1. Инфраструктура (только БД)
+```bash
+docker-compose up -d db
+```
+
+#### 2. C++ Engine
+```bash
+cd src/AdaptiveTestEngine.Engine
+cmake -S . -B build
+cmake --build build --config Release
+build\Release\test_engine.exe
+```
+
+#### 3. C# API
+```bash
+cd src/AdaptiveTestEngine.Api
+dotnet run --urls "http://localhost:5283"
+```
+
+#### 4. Web-клиент
+```bash
+cd src/AdaptiveTestEngine.Web
+npm install
+npm run dev
+```
+
+Открой http://localhost:5173
+
+#### 5. Mobile-клиент (Flutter)
+```bash
+cd src/AdaptiveTestEngine.Mobile
+flutter pub get
+flutter run -d windows
+```
+
+Или собрать .exe для запуска без Flutter SDK:
+```bash
+flutter build windows --release
+```
+Готовый файл: `build\windows\x64\runner\Release\adaptivetestengine_mobile.exe`
+
+## Функционал
+
+### Web-клиент
+- Добавление вопросов с выбором сложности и вариантов ответа
+- Radio-выбор правильного ответа среди вариантов
+- Удаление вопросов из банка
+- Просмотр всех пройденных тестов со статистикой
+- Детальный разбор каждой сессии: текст вопроса, ответ студента, правильный ответ
+- Тёмная тема, вкладки «Вопросы» и «Результаты тестов»
+
+### Mobile-клиент
+- Ввод имени и запуск теста
+- Варианты ответов в случайном порядке
+- Подсветка верного/неверного ответа после выбора
+- Экран результата с итоговым уровнем
+- Повторное прохождение теста
+
+### C++ Engine
+- Расчёт уровня и подбор следующего вопроса
+- HTTP API через cpp-httplib, JSON через nlohmann/json
+
+### C# API
+- CRUD вопросов через Minimal API
+- Управление сессиями тестирования
+- Хранение истории ответов в PostgreSQL
+- Неизменяемый журнал: текст вопроса, выбранный и правильный ответ сохраняются в момент ответа
+- Интеграция с C++ движком через HttpClient
+- CORS для межсервисного взаимодействия
+
+## Алгоритм адаптации
+```
+new_level = current_level + (is_correct ? +0.4 : -0.4)
+new_level = clamp(new_level, 1.0, 5.0)
+next_question = argmin(|question.difficulty - new_level|) из неотвеченных
+```
+
+Проверка правильности выполняется на сервере (C++ сравнивает `selected_answer == correct_answer`), клиент передаёт только выбранный вариант.
+
+
+## API Endpoints
+
+| Метод  | Путь                     | Описание                                   |
+|--------|--------------------------|--------------------------------------------|
+| GET    | /api/questions           | Список всех вопросов банка                 |
+| POST   | /api/questions           | Добавить вопрос                            |
+| DELETE | /api/questions/{id}      | Удалить вопрос                             |
+| POST   | /api/tests/start         | Начать сессию тестирования                 |
+| POST   | /api/tests/{id}/answer   | Отправить ответ, получить следующий вопрос |
+| GET    | /api/tests               | Список всех сессий со статистикой          |
+| GET    | /api/tests/{id}/results  | Детальный разбор сессии с историей ответов |
+| PATCH  | /api/tests/{id}/complete | Пометить сессию завершённой                |

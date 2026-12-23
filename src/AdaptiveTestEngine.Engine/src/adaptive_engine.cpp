@@ -1,6 +1,6 @@
 #include "adaptive_engine.h"
 #include <cmath>
-#include <algorithm>
+#include <limits>
 #include <sstream>
 
 namespace engine {
@@ -8,87 +8,44 @@ namespace engine {
 AdaptiveEngine::AdaptiveEngine(double initial_level, double step)
     : initial_level_(initial_level), step_(step) {}
 
-SelectionResult AdaptiveEngine::selectNextQuestion(
+SelectionResult AdaptiveEngine::evaluateAndSelect(
     double current_level,
-    const std::vector<AnswerRecord>& history,
+    const std::string& selected_answer,
+    const std::string& correct_answer,
+    int difficulty,
     const std::vector<Question>& pool
 ) {
-    double new_level = calculateNewLevel(current_level, history);
+    bool is_correct = (selected_answer == correct_answer);
 
-    int best_id = findBestQuestion(new_level, pool, history);
+    double new_level = calculateNewLevel(current_level, is_correct);
 
-    int correct_count = 0;
-    int incorrect_count = 0;
-    for (const auto& ans : history) {
-        if (ans.correct) correct_count++;
-        else incorrect_count++;
-    }
+    int next_id = findBestQuestion(new_level, pool);
 
     std::ostringstream reason;
-    reason << "correct=" << correct_count
-           << ", incorrect=" << incorrect_count
-           << ", level_shift=" << (new_level > current_level ? "+" : "")
-           << (new_level - current_level);
+    reason << (is_correct ? "correct" : "incorrect")
+           << " (selected=\"" << selected_answer
+           << "\", difficulty=" << difficulty
+           << "), level_shift=" << (new_level - current_level);
 
-    return SelectionResult{best_id, new_level, reason.str()};
+    return SelectionResult{next_id, is_correct, new_level, reason.str()};
 }
 
-double AdaptiveEngine::calculateNewLevel(
-    double current_level,
-    const std::vector<AnswerRecord>& history
-) {
-    if (history.empty()) {
-        return initial_level_;
-    }
-
-    const auto& last = history.back();
-
-    double new_level = current_level;
-
-    if (last.correct) {
-        new_level += step_;
-    } else {
-        new_level -= step_;
-    }
-
-    if (new_level < 1.0) new_level = 1.0;
-    if (new_level > 5.0) new_level = 5.0;
-
-    return new_level;
+double AdaptiveEngine::calculateNewLevel(double cur, bool is_correct) {
+    double nl = cur + (is_correct ? step_ : -step_);
+    if (nl < 1.0) nl = 1.0;
+    if (nl > 5.0) nl = 5.0;
+    return nl;
 }
 
-int AdaptiveEngine::findBestQuestion(
-    double target_level,
-    const std::vector<Question>& pool,
-    const std::vector<AnswerRecord>& history
-) {
-    std::vector<int> answered_ids;
-    for (const auto& ans : history) {
-        answered_ids.push_back(ans.question_id);
-    }
-
-    int best_id = -1;
+int AdaptiveEngine::findBestQuestion(double target, const std::vector<Question>& pool) {
+    if (pool.empty()) return -1;
+    int best = -1;
     double min_diff = std::numeric_limits<double>::max();
-
     for (const auto& q : pool) {
-        bool already_answered = false;
-        for (int id : answered_ids) {
-            if (id == q.id) {
-                already_answered = true;
-                break;
-            }
-        }
-        if (already_answered) continue;
-
-        double diff = std::abs(q.difficulty - target_level);
-
-        if (diff < min_diff) {
-            min_diff = diff;
-            best_id = q.id;
-        }
+        double diff = std::abs(q.difficulty - target);
+        if (diff < min_diff) { min_diff = diff; best = q.id; }
     }
-
-    return best_id;
+    return best;
 }
 
 }
